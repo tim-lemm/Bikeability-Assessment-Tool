@@ -80,7 +80,7 @@ stats_df = (
 print(stats_df.to_string())
 
 df = df.merge(df_personne[["class_lc","class_km","id_personne"]], on = "id_personne", how = "left")
-X = df.drop(["note", "id_personne", 'id_photo'], axis=1).copy()
+X = df.drop(["note", 'id_photo', "job", "gender", "type_bike", "age", "bike_use_frequency", "electric_bike", "bike_ownership"], axis=1).copy()
 y = df["note"]
 X_train, X_test, y_train, y_test = train_test_split(X,y, test_size=0.2, random_state=RANDOM_STATE, stratify=y)
 
