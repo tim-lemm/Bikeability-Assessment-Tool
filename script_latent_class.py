@@ -4,7 +4,7 @@ from utils_latent_class import *
 from sklearn.linear_model import LinearRegression, RidgeCV, LogisticRegression, Perceptron, SGDClassifier, Lasso
 from sklearn.preprocessing import OneHotEncoder
 from sklearn.cluster import KMeans
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import train_test_split, GroupShuffleSplit, StratifiedGroupKFold
 from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score, precision_score, accuracy_score
 from sklearn.neural_network import MLPRegressor
 from sklearn.tree import DecisionTreeClassifier
@@ -82,14 +82,22 @@ print(stats_df.to_string())
 df = df.merge(df_personne[["class_lc","class_km","id_personne"]], on = "id_personne", how = "left")
 X = df.drop(["note", 'id_photo', "job", "gender", "type_bike", "age", "bike_use_frequency", "electric_bike", "bike_ownership"], axis=1).copy()
 y = df["note"]
-X_train, X_test, y_train, y_test = train_test_split(X,y, test_size=0.2, random_state=RANDOM_STATE, stratify=y)
+sgkf = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
+train_idx, test_idx = next(sgkf.split(X, y, groups=X["id_personne"]))
+
+X_train = X.iloc[train_idx]
+y_train = y.iloc[train_idx]
+X_test = X.iloc[test_idx]
+y_test = y.iloc[test_idx]
+
+# X_train, X_test, y_train, y_test = train_test_split(X,y, test_size=0.2, random_state=RANDOM_STATE, stratify=y)
 
 # changement d'encodage pour la regression linéaire
 cols_to_encode = [c for c in X_train.columns if c not in ["class_lc", "class_km", "class_man"]]
 
 # regression pour chaque class
 for type_class in ["class_lc", "class_km", "class_man"]:
-    encoder = OneHotEncoder(dtype="int", sparse_output=False, drop="first")
+    encoder = OneHotEncoder(dtype="int", sparse_output=False, drop="first", handle_unknown="ignore")
 
     X_train_enc_arr = encoder.fit_transform(X_train[cols_to_encode])
     encoded_cols = encoder.get_feature_names_out(cols_to_encode)
