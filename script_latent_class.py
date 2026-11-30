@@ -79,16 +79,16 @@ stats_df = (
 
 print(stats_df.to_string())
 
-df = df.merge(df_personne[["class_lc","class_km", "id_personne"]], on = "id_personne", how = "left")
+df = df.merge(df_personne[["class_lc","class_km","id_personne"]], on = "id_personne", how = "left")
 X = df.drop(["note", "id_personne", 'id_photo'], axis=1).copy()
 y = df["note"]
 X_train, X_test, y_train, y_test = train_test_split(X,y, test_size=0.2, random_state=RANDOM_STATE, stratify=y)
 
 # changement d'encodage pour la regression linéaire
-cols_to_encode = [c for c in X_train.columns if c not in ["class_lc", "class_km"]]
+cols_to_encode = [c for c in X_train.columns if c not in ["class_lc", "class_km", "class_man"]]
 
 # regression pour chaque class
-for type_class in ["class_lc", "class_km"]:
+for type_class in ["class_lc", "class_km", "class_man"]:
     encoder = OneHotEncoder(dtype="int", sparse_output=False, drop="first")
 
     X_train_enc_arr = encoder.fit_transform(X_train[cols_to_encode])
@@ -102,7 +102,7 @@ for type_class in ["class_lc", "class_km"]:
 
     name_class = type_class.removeprefix("class_").upper()
 
-    for nbr_class in range(n_classes):
+    for nbr_class in sorted(X_train_enc[type_class].unique()):
         X_train_class = X_train_enc[X_train_enc[type_class] == nbr_class].drop([type_class], axis=1)
         X_test_class = X_test_enc[X_test_enc[type_class] == nbr_class].drop([type_class], axis=1)
         y_train_class = y_train.loc[X_train_class.index]
