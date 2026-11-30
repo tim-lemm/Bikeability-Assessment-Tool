@@ -47,8 +47,8 @@ kmeans_model = KModes(
 # prediction de la class pour chaque réponses
 X["class"] = stepmix_model.predict(X)
 df_personne["class_lc"] = X["class"]
-X["class_kmean"] = kmeans_model.fit_predict(X)
-df_personne["class_kmean"] = X["class_kmean"]
+X["class_km"] = kmeans_model.fit_predict(X)
+df_personne["class_km"] = X["class_km"]
 
 
 other_cols = [c for c in df_personne.columns if c not in col_note and c not in col_stat]
@@ -62,7 +62,7 @@ long_df["id_photo"] = long_df["col_note"].str.replace("note_", "", regex=False).
 long_df.drop(["col_note"], axis=1, inplace=True)
 # 2. DataFrame des statistiques par (class, note_id)
 stats_df = (
-    long_df.groupby(["class_lc", "class_kmean","id_photo"], as_index=False)["note"]
+    long_df.groupby(["class_lc", "class_km","id_photo"], as_index=False)["note"]
     .agg(
         count="count",
         mean="mean",
@@ -79,16 +79,16 @@ stats_df = (
 
 print(stats_df.to_string())
 
-df = df.merge(df_personne[["class_lc","class_kmean", "id_personne"]], on = "id_personne", how = "left")
+df = df.merge(df_personne[["class_lc","class_km", "id_personne"]], on = "id_personne", how = "left")
 X = df.drop(["note", "id_personne", 'id_photo'], axis=1).copy()
 y = df["note"]
 X_train, X_test, y_train, y_test = train_test_split(X,y, test_size=0.2, random_state=RANDOM_STATE, stratify=y)
 
 # changement d'encodage pour la regression linéaire
-cols_to_encode = [c for c in X_train.columns if c not in ["class_lc", "class_kmean"]]
+cols_to_encode = [c for c in X_train.columns if c not in ["class_lc", "class_km"]]
 
 # regression pour chaque class
-for type_class in ["class_lc", "class_kmean"]:
+for type_class in ["class_lc", "class_km"]:
     encoder = OneHotEncoder(dtype="int", sparse_output=False, drop="first")
 
     X_train_enc_arr = encoder.fit_transform(X_train[cols_to_encode])
