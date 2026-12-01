@@ -2,6 +2,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 from sklearn.cluster import KMeans
 
+from config import RANDOM_STATE
+
 
 def elbow_method(
     X: np.ndarray,
@@ -57,6 +59,10 @@ def elbow_method(
 # --- Exemple d'utilisation ---
 if __name__ == "__main__":
     from utils_latent_class import *
+    from sklearn.model_selection import GridSearchCV, StratifiedKFold
+    from sklearn.tree import DecisionTreeClassifier
+    from sklearn.model_selection import  StratifiedGroupKFold
+    from sklearn.preprocessing import OneHotEncoder
 
     base_csv = "data/survey/data-base.csv"
     personnes_csv = "data/survey/data-personnes.csv"
@@ -71,3 +77,36 @@ if __name__ == "__main__":
     X = df_personne_enc.drop(col_stat + col_note + ['id_personne'], axis=1).copy()
 
     inertias = elbow_method(X, k_range=range(1, 10))
+
+    df = df.merge(df_personne[["id_personne"]], on="id_personne", how="left")
+    X = df.drop(["note", 'id_photo'], axis=1).copy()
+    y = df["note"]
+    sgkf = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
+    train_idx, test_idx = next(sgkf.split(X, y, groups=X["id_personne"]))
+
+    X_train = X.iloc[train_idx].drop(["id_personne"], axis=1)
+    y_train = y.iloc[train_idx]
+    X_test = X.iloc[test_idx].drop(["id_personne"], axis=1)
+    y_test = y.iloc[test_idx]
+    encoder = OneHotEncoder(dtype="int", sparse_output=False, drop="first", handle_unknown="ignore")
+    cols_to_encode = [c for c in X_train.columns if c not in ["class_lc", "class_km", "class_man"]]
+    X_train_enc_arr = encoder.fit_transform(X_train[cols_to_encode])
+    encoded_cols = encoder.get_feature_names_out(cols_to_encode)
+    X_train_enc = pd.DataFrame(X_train_enc_arr, columns=encoded_cols, index=X_train.index)
+
+    cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
+    grid = GridSearchCV(
+        DecisionTreeClassifier(random_state=RANDOM_STATE),
+        param_grid={"max_depth": [2, 3, 4, 5, 6, 8, 10, 15, None],
+                    "criterion": ["gini", "entropy"],
+                    "max_leaf_nodes": [5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]},
+        scoring="accuracy",
+        cv=cv,
+        n_jobs=-1,
+    )
+    grid.fit(X_train_enc, y_train)
+
+    print("Meilleur max_depth :", grid.best_params_["max_depth"])
+    print("Meilleur max_leaf_nodes :", grid.best_params_["max_leaf_nodes"])
+    print("Meilleur criterion :", grid.best_params_["criterion"])
+    print("Meilleur score CV  :", grid.best_score_)
