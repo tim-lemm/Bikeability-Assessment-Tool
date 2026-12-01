@@ -67,23 +67,24 @@ long_df = df_personne.melt(
 long_df["id_photo"] = long_df["col_note"].str.replace("note_", "", regex=False).astype(int)
 long_df.drop(["col_note"], axis=1, inplace=True)
 # 2. DataFrame des statistiques par (class, note_id)
-stats_df = (
-    long_df.groupby(["class_lc", "class_km","id_photo"], as_index=False)["note"]
-    .agg(
-        count="count",
-        mean="mean",
-        std="std",
-        min="min",
-        q25=lambda s: np.percentile(s, 25),
-        median="median",
-        q75=lambda s: np.percentile(s, 75),
-        max="max",
+for type_class in ["class_lc", "class_km", "class_man"]:
+    stats_df = (
+        long_df.groupby([type_class], as_index=False)["note"]
+        .agg(
+            count="count",
+            mean="mean",
+            std="std",
+            min="min",
+            q25=lambda s: np.percentile(s, 25),
+            median="median",
+            q75=lambda s: np.percentile(s, 75),
+            max="max",
+        )
+        .sort_values([type_class])
+        .reset_index(drop=True)
     )
-    .sort_values(["class_lc", "id_photo"])
-    .reset_index(drop=True)
-)
 
-print(stats_df.to_string())
+    print(stats_df.to_string())
 
 df = df.merge(df_personne[["class_lc","class_km","id_personne"]], on = "id_personne", how = "left")
 X = df.drop(["note", 'id_photo', "job", "gender", "type_bike", "age", "bike_use_frequency", "electric_bike", "bike_ownership"], axis=1).copy()
