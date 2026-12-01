@@ -24,10 +24,11 @@ y = df_personne_enc[["note_mean"]].copy()
 X = df_personne_enc.drop(col_stat + col_note + ['id_personne'], axis=1).copy()
 
 # definition et fit du StepMix model
-n_classes = 4
+n_classes_sm = 4
+n_classes_km = 3
 
 stepmix_model = StepMix(
-    n_components=n_classes,
+    n_components=n_classes_sm,
     n_steps=3,
     random_state=RANDOM_STATE,
     measurement="continuous",
@@ -35,15 +36,15 @@ stepmix_model = StepMix(
 )
 stepmix_model.fit(X, y)
 
-# kmeans_model = KMeans(
-#     n_clusters=n_classes,
-#     random_state=RANDOM_STATE,
-#     n_init="auto",
-# )
-
-kmeans_model = KModes(
-    n_classes, init="Cao", n_init=1, verbose=1
+kmeans_model = KMeans(
+    n_clusters=n_classes_km,
+    random_state=RANDOM_STATE,
+    n_init="auto",
 )
+
+# kmeans_model = KModes(
+#     n_classes, init="Cao", n_init=1, verbose=1
+# )
 # prediction de la class pour chaque réponses
 X["class"] = stepmix_model.predict(X)
 df_personne["class_lc"] = X["class"]
