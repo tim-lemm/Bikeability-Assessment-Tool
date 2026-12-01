@@ -10,6 +10,7 @@ from sklearn.neural_network import MLPRegressor
 from sklearn.tree import DecisionTreeClassifier
 from kmodes.kmodes import KModes
 from sklearn.ensemble import GradientBoostingClassifier
+import matplotlib.pyplot as plt
 
 # Data preprocessing
 base_csv = "data/survey/data-base.csv"
@@ -85,8 +86,8 @@ stats_df = (
 print(stats_df.to_string())
 
 df = df.merge(df_personne[["class_lc","class_km","id_personne"]], on = "id_personne", how = "left")
-# X = df.drop(["note", 'id_photo', "job", "gender", "type_bike", "age", "bike_use_frequency", "electric_bike", "bike_ownership"], axis=1).copy()
-X = df.drop(["note", 'id_photo'], axis=1).copy()
+X = df.drop(["note", 'id_photo', "job", "gender", "type_bike", "age", "bike_use_frequency", "electric_bike", "bike_ownership"], axis=1).copy()
+# X = df.drop(["note", 'id_photo'], axis=1).copy()
 
 y = df["note"]
 sgkf = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
@@ -312,3 +313,23 @@ result_df = pd.DataFrame(
 
 print(result_df.to_string())
 result_df.to_csv("outputs/cluster_benchmark/result_df.csv", index=False)
+
+plot_df = result_df[result_df["nbr_classe"] != "ALL"].copy()
+
+for class_type, df_sub in plot_df.groupby("name_class", sort=False):
+  piv = df_sub.pivot(
+      index="nbr_classe", columns="name_model", values="Accuracy_test"
+  )
+
+  ax = piv.plot(kind="bar", figsize=(8, 5), rot=0)
+  ax.set_xlabel("Class")
+  ax.set_ylabel("Test accuracy")
+  ax.legend(
+      loc="lower center",
+      bbox_to_anchor=(0.5, 1.01),
+      ncol=len(piv.columns),
+      frameon=False,
+  )
+  ax.grid(axis="y", linestyle="--", alpha=0.4)
+  plt.tight_layout(rect=[0, 0, 1, 0.92])
+  plt.show()
