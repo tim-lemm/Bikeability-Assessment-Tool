@@ -91,6 +91,88 @@ X = df.drop(["note", 'id_photo', "job", "gender", "type_bike", "age", "bike_use_
 # X = df.drop(["note", 'id_photo'], axis=1).copy()
 
 y = df["note"]
+
+#evaluation des clusters
+# Features utilisées pour le clustering (sans les colonnes de classes ajoutées ensuite)
+X_clust = X.drop(
+    ["note", "id_photo", "job", "gender", "type_bike", "age",
+     "bike_use_frequency", "electric_bike", "bike_ownership",
+     "id_personne", "class_lc", "class_km"],
+    axis=1, errors="ignore"
+)
+# Si df_personne_enc est utilisé pour le clustering :
+X_clust_lc = df_personne_enc.drop(col_stat + col_note + ["id_personne"], axis=1).copy()
+X_clust_km = X_clust_lc.copy()
+X_clust_man = X_clust_lc.copy()
+
+
+def eval_clustering_by_cluster(X_data, labels, model_name, model_inertia=None):
+  labels = np.asarray(labels)
+  sample_sil = silhouette_samples(X_data, labels)
+  global_sil = silhouette_score(X_data, labels)
+  dbi = davies_bouldin_score(X_data, labels)
+
+  # Calcul de la WSS (inertie intra-cluster) par cluster à partir du centroïde du cluster
+  wss_by_cluster = {}
+  counts_by_cluster = {}
+  for c in np.sort(np.unique(labels)):
+    mask = labels == c
+    centroid = X_data[mask].mean(axis=0)
+    wss_by_cluster[c] = np.sum((X_data[mask].to_numpy() - centroid.to_numpy()) ** 2)
+    counts_by_cluster[c] = int(mask.sum())
+
+  total_wss = sum(wss_by_cluster.values())
+  inertia_to_report = model_inertia if model_inertia is not None else total_wss
+
+  print(f"\n=== {model_name} ===")
+  print(f"Global Silhouette Score : {global_sil:.4f}")
+  print(f"Davies-Bouldin Index    : {dbi:.4f}")
+  print(f"Total Inertia / WSS     : {inertia_to_report:.4f}")
+
+  rows = []
+  for c in np.sort(np.unique(labels)):
+    mask = labels == c
+    rows.append({
+        "model": model_name,
+        "cluster": c,
+        "n_samples": counts_by_cluster[c],
+        "mean_silhouette": sample_sil[mask].mean(),
+        "inertia_wss": wss_by_cluster[c],
+        "inertia_share_%": 100.0 * wss_by_cluster[c] / total_wss if total_wss > 0 else 0.0,
+        "dbi_global": dbi,
+        "silhouette_global": global_sil,
+    })
+
+  cluster_metrics_df = pd.DataFrame(rows)
+  print(cluster_metrics_df.to_string(index=False))
+  return cluster_metrics_df
+
+
+# Évaluation pour KMeans et StepMix (sur df_personne_enc)
+df_metrics_km = eval_clustering_by_cluster(
+    X_clust_km,
+    df_personne["class_km"],
+    "KMeans",
+    model_inertia=kmeans_model.inertia_,
+)
+
+df_metrics_lc = eval_clustering_by_cluster(
+    X_clust_lc,
+    df_personne["class_lc"],
+    "StepMix",
+    model_inertia=None,
+)
+
+df_metrics_man = eval_clustering_by_cluster(X_clust_man,
+                                            df_personne["class_man"],
+                                            "Manual",
+                                            model_inertia=None)
+
+cluster_metrics_all = pd.concat([df_metrics_km, df_metrics_lc, df_metrics_man], ignore_index=True)
+
+
+
+
 sgkf = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
 train_idx, test_idx = next(sgkf.split(X, y, groups=X["id_personne"]))
 
