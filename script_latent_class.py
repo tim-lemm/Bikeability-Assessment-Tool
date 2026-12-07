@@ -5,7 +5,7 @@ from sklearn.linear_model import LinearRegression, RidgeCV, LogisticRegression, 
 from sklearn.preprocessing import OneHotEncoder
 from sklearn.cluster import KMeans
 from sklearn.model_selection import train_test_split,StratifiedGroupKFold
-from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score, precision_score, accuracy_score
+from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score, precision_score, accuracy_score, davies_bouldin_score, silhouette_score, silhouette_samples
 from sklearn.neural_network import MLPRegressor
 from sklearn.tree import DecisionTreeClassifier
 from kmodes.kmodes import KModes
@@ -53,7 +53,7 @@ kmeans_model = KMeans(
 # prediction de la class pour chaque réponses
 X["class"] = stepmix_model.predict(X)
 df_personne["class_lc"] = X["class"]
-X["class_km"] = kmeans_model.fit_predict(X)
+X["class_km"] = kmeans_model.fit_predict(X.drop("class", axis=1))
 df_personne["class_km"] = X["class_km"]
 
 
