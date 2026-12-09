@@ -1,4 +1,3 @@
-from stepmix.stepmix import StepMix
 from config import *
 from utils_clustering import *
 from sklearn.cluster import KMeans
@@ -9,112 +8,92 @@ personnes_csv = "data/survey/data-personnes.csv"
 photos_csv = "data/survey/data-photos.csv"
 
 df = cl_load_and_preprocess_data(base_csv, personnes_csv, photos_csv)
-df_personne = cl_transform_df_for_lc(df)
-df_personne_enc = cl_encode_df_for_lc(df_personne)
+df_base = cl_transform_df_for_lc(df)
+df_base_enc = cl_encode_df_for_lc(df_base)
 
-# X y split
-y = df_personne_enc[["note_mean"]].copy()
-X = df_personne_enc.drop(col_stat + col_note + ['id_personne'], axis=1).copy()
+fig, axes = plt.subplots(nrows=1, ncols=3, figsize=(15, 5), sharex=True)
+dict_comb={"comb":[
+    ["note_1"],
+    ["note_1","note_7"],
+    ["note_1", "note_16"],
+    ["note_1","note_17"],
+    ["note_1", "note_17", "note_16", "note_7"],
+    [f"note_{i}" for i in range(1, 18)],
+    # ["note_1", "note_med"]
+],
+    "labels":["1","1 and 7","1 and 16","1 and 17","1,7,16 and 17","all"
+]}
 
-# definition des paramétres
-n_classes_sm = 4
-n_classes_km = 3
-max_depth = 5
-criterion = "gini"
-max_leaf_nodes = 30
-
-stepmix_model = StepMix(
-    n_components=n_classes_sm,
-    n_steps=3,
-    random_state=RANDOM_STATE,
-    measurement="continuous",
-    verbose=True
-)
-stepmix_model.fit(X, y)
-
-kmeans_model = KMeans(
-    n_clusters=n_classes_km,
-    random_state=RANDOM_STATE,
-    n_init="auto",
-)
-
-# kmeans_model = KModes(
-#     n_classes, init="Cao", n_init=1, verbose=1
-# )
-# prediction de la class pour chaque réponses
-X["class"] = stepmix_model.predict(X)
-df_personne["class_lc"] = X["class"]
-X["class_km"] = kmeans_model.fit_predict(X.drop("class", axis=1))
-df_personne["class_km"] = X["class_km"]
-
-
-other_cols = [c for c in df_personne.columns if c not in col_note and c not in col_stat]
-long_df = df_personne.melt(
-    id_vars=other_cols,
-    value_vars=col_note,
-    var_name="col_note",
-    value_name="note",
-)
-long_df["id_photo"] = long_df["col_note"].str.replace("note_", "", regex=False).astype(int)
-long_df.drop(["col_note"], axis=1, inplace=True)
-# 2. DataFrame des statistiques par (class, note_id)
-for type_class in ["class_lc", "class_km", "class_man"]:
-    stats_df = (
-        long_df.groupby([type_class], as_index=False)["note"]
-        .agg(
-            count="count",
-            mean="mean",
-            std="std",
-            min="min",
-            q25=lambda s: np.percentile(s, 25),
-            median="median",
-            q75=lambda s: np.percentile(s, 75),
-            max="max",
-        )
-        .sort_values([type_class])
-        .reset_index(drop=True)
+for comb, label in zip(dict_comb["comb"], dict_comb["labels"]) :
+    df_personne_enc = df_base_enc.copy()
+    df_personne = df_base.copy()
+    # Données d'entrée pour le clustering K-Means
+    cols_to_drop = (
+        [c for c in col_stat if c not in comb]
+        + col_features_people
+        + [c for c in col_note if c not in comb]
+        + ["id_personne", "class_man"]
     )
+    X_base_km = df_personne_enc.drop(columns=cols_to_drop).copy()
 
-    print(stats_df.to_string())
+    dict_result = {
+        "nbr_classes": [],
+        "silhouette_global": [],
+        "dbi_global": [],
+        "total_inertia": [],
+    }
 
-df = df.merge(df_personne[["class_lc","class_km","id_personne"]], on = "id_personne", how = "left")
-X = df.drop(["note", 'id_photo', "job", "gender", "type_bike", "age", "bike_use_frequency", "electric_bike", "bike_ownership"], axis=1).copy()
-# X = df.drop(["note", 'id_photo'], axis=1).copy()
+    for k in range(2, 20):
+        kmeans_model = KMeans(
+            n_clusters=k,
+            random_state=RANDOM_STATE,
+            n_init="auto",
+        )
 
-y = df["note"]
+        labels_k = kmeans_model.fit_predict(X_base_km)
+        col_k = f"class_km_{k}"
+        df_personne[col_k] = labels_k
 
-#evaluation des clusters
-# Features utilisées pour le clustering (sans les colonnes de classes ajoutées ensuite)
-X_clust = X.drop(
-    ["note", "id_photo", "job", "gender", "type_bike", "age",
-     "bike_use_frequency", "electric_bike", "bike_ownership",
-     "id_personne", "class_lc", "class_km"],
-    axis=1, errors="ignore"
-)
-# Si df_personne_enc est utilisé pour le clustering :
-X_clust_lc = df_personne_enc.drop(col_stat + col_note + ["id_personne"], axis=1).copy()
-X_clust_km = X_clust_lc.copy()
-X_clust_man = X_clust_lc.copy()
+        # Évaluation des métriques de clustering
+        df_metrics_km = eval_clustering_by_cluster(
+            X_base_km,
+            df_personne[col_k],
+            "KMeans",
+            model_inertia=kmeans_model.inertia_,
+        )
+
+        dict_result["nbr_classes"].append(k)
+        dict_result["silhouette_global"].append(df_metrics_km["silhouette_global"].iloc[0])
+        dict_result["dbi_global"].append(df_metrics_km["dbi_global"].iloc[0])
+        dict_result["total_inertia"].append(kmeans_model.inertia_)
+
+    df_results = pd.DataFrame(dict_result)
+    if label == "all":
+        axes[0].plot(df_results["nbr_classes"], df_results["silhouette_global"], label=label, linewidth=2, color="black")
+        axes[1].plot(df_results["nbr_classes"], df_results["dbi_global"], linewidth=2, color="black")
+        axes[2].plot(df_results["nbr_classes"], df_results["total_inertia"], linewidth=2, color="black")
+    else :
+        axes[0].plot(df_results["nbr_classes"], df_results["silhouette_global"], label=label)
+        axes[1].plot(df_results["nbr_classes"], df_results["dbi_global"])
+        axes[2].plot(df_results["nbr_classes"], df_results["total_inertia"])
 
 
-# Évaluation pour KMeans et StepMix (sur df_personne_enc)
-df_metrics_km = eval_clustering_by_cluster(
-    X_clust_km,
-    df_personne["class_km"],
-    "KMeans",
-    model_inertia=kmeans_model.inertia_,
-)
+    axes[0].set_title("silhouette global")
+    axes[0].set_ylabel("silhouette global")
 
-df_metrics_lc = eval_clustering_by_cluster(
-    X_clust_lc,
-    df_personne["class_lc"],
-    "StepMix",
-    model_inertia=None,
-)
 
-df_metrics_man = eval_clustering_by_cluster(X_clust_man,
-                                            df_personne["class_man"],
-                                            "Manual",
-                                            model_inertia=None)
+    axes[1].set_title("dbi global")
+    axes[1].set_ylabel("dbi global")
 
-cluster_metrics_all = pd.concat([df_metrics_km, df_metrics_lc, df_metrics_man], ignore_index=True)
+
+    axes[2].set_title("total inertia")
+    axes[2].set_ylabel("total inertia")
+
+for ax in axes:
+    ax.set_xlabel("number of clusters")
+    ax.set_xticks(df_results["nbr_classes"])
+    ax.grid(True, alpha=0.3)
+axes[0].legend(title="Photos used for clustering")
+
+fig.tight_layout()
+plt.show()

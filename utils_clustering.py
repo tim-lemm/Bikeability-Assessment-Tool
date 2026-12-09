@@ -9,6 +9,8 @@ categorical_cols = ["nbr_lane", "speed", "slope", "type", "green", "age", "gende
 covariate_cols = ["gender", "job", "age", "bike_use_frequency", "electric_bike", "bike_ownership", "type_bike"]
 col_note = [f"note_{i}" for i in range(1, 18)]
 col_stat = ["note_mean", "note_std", "note_min", "note_max", "note_med", "note_q25", "note_q75"]
+col_features_people = ['age', 'gender', 'job', 'bike_use_frequency', 'electric_bike',
+       'bike_ownership', 'class_man', 'type_bike']
 
 def cl_load_and_preprocess_data(base_csv, personnes_csv, photos_csv):
     df = import_and_merge_data_base(base_csv, personnes_csv, photos_csv)
@@ -125,33 +127,33 @@ def plot_notes_by_class(df: pd.DataFrame, note_id: int | None = None):
     plt.tight_layout()
     plt.show()
 
-def eval_clustering_by_cluster(X_data, labels, model_name, model_inertia=None):
-      labels = np.asarray(labels)
-      sample_sil = silhouette_samples(X_data, labels)
-      global_sil = silhouette_score(X_data, labels)
-      dbi = davies_bouldin_score(X_data, labels)
+def eval_clustering_by_cluster(X_data, labels, model_name, model_inertia=None, verbose=False):
+    labels = np.asarray(labels)
+    sample_sil = silhouette_samples(X_data, labels)
+    global_sil = silhouette_score(X_data, labels)
+    dbi = davies_bouldin_score(X_data, labels)
 
-      # Calcul de la WSS (inertie intra-cluster) par cluster à partir du centroïde du cluster
-      wss_by_cluster = {}
-      counts_by_cluster = {}
-      for c in np.sort(np.unique(labels)):
-            mask = labels == c
-            centroid = X_data[mask].mean(axis=0)
-            wss_by_cluster[c] = np.sum((X_data[mask].to_numpy() - centroid.to_numpy()) ** 2)
-            counts_by_cluster[c] = int(mask.sum())
+    # Calcul de la WSS (inertie intra-cluster) par cluster à partir du centroïde du cluster
+    wss_by_cluster = {}
+    counts_by_cluster = {}
+    for c in np.sort(np.unique(labels)):
+        mask = labels == c
+        centroid = X_data[mask].mean(axis=0)
+        wss_by_cluster[c] = np.sum((X_data[mask].to_numpy() - centroid.to_numpy()) ** 2)
+        counts_by_cluster[c] = int(mask.sum())
 
-      total_wss = sum(wss_by_cluster.values())
-      inertia_to_report = model_inertia if model_inertia is not None else total_wss
+    total_wss = sum(wss_by_cluster.values())
+    inertia_to_report = model_inertia if model_inertia is not None else total_wss
+    if verbose :
+        print(f"\n=== {model_name} ===")
+        print(f"Global Silhouette Score : {global_sil:.4f}")
+        print(f"Davies-Bouldin Index    : {dbi:.4f}")
+        print(f"Total Inertia / WSS     : {inertia_to_report:.4f}")
 
-      print(f"\n=== {model_name} ===")
-      print(f"Global Silhouette Score : {global_sil:.4f}")
-      print(f"Davies-Bouldin Index    : {dbi:.4f}")
-      print(f"Total Inertia / WSS     : {inertia_to_report:.4f}")
-
-      rows = []
-      for c in np.sort(np.unique(labels)):
-            mask = labels == c
-            rows.append({
+    rows = []
+    for c in np.sort(np.unique(labels)):
+        mask = labels == c
+        rows.append({
                 "model": model_name,
                 "cluster": c,
                 "n_samples": counts_by_cluster[c],
@@ -162,6 +164,7 @@ def eval_clustering_by_cluster(X_data, labels, model_name, model_inertia=None):
                 "silhouette_global": global_sil,
             })
 
-      cluster_metrics_df = pd.DataFrame(rows)
-      print(cluster_metrics_df.to_string(index=False))
-      return cluster_metrics_df
+    cluster_metrics_df = pd.DataFrame(rows)
+    if verbose:
+        print(cluster_metrics_df.to_string(index=False))
+    return cluster_metrics_df
