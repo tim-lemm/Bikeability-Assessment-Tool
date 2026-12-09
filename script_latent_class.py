@@ -1,6 +1,6 @@
 from stepmix.stepmix import StepMix
 from config import *
-from utils_latent_class import *
+from utils_clustering import *
 from sklearn.linear_model import LinearRegression, RidgeCV, LogisticRegression, Perceptron, SGDClassifier, Lasso
 from sklearn.preprocessing import OneHotEncoder
 from sklearn.cluster import KMeans
@@ -17,9 +17,9 @@ base_csv = "data/survey/data-base.csv"
 personnes_csv = "data/survey/data-personnes.csv"
 photos_csv = "data/survey/data-photos.csv"
 
-df = lc_load_and_prepared_data(base_csv, personnes_csv, photos_csv)
-df_personne = lc_transform_df_for_lc(df)
-df_personne_enc = lc_encode_df_for_lc(df_personne)
+df = cl_load_and_preprocess_data(base_csv, personnes_csv, photos_csv)
+df_personne = cl_transform_df_for_lc(df)
+df_personne_enc = cl_encode_df_for_lc(df_personne)
 
 # X y split
 y = df_personne_enc[["note_mean"]].copy()
